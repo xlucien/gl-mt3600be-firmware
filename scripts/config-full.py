@@ -7,7 +7,7 @@ common = {
     "luci-i18n-argon-config-zh-cn", "luci-i18n-base-zh-cn", "luci-i18n-mtwifi-cfg-zh-cn",
     "luci-i18n-eqos-mtk-zh-cn", "luci-i18n-turboacc-mtk-zh-cn",
     "luci-i18n-commands-zh-cn", "luci-i18n-cpufreq-zh-cn", "luci-i18n-ddns-zh-cn",
-    "luci-i18n-ttyd-zh-cn", "luci-i18n-zerotier-zh-cn", "ip-full",
+    "luci-i18n-ttyd-zh-cn", "luci-i18n-zerotier-zh-cn", "ip-full", "tar", "xz-utils",
 }
 extras = {
     "NOPROXY": set(),

@@ -21,8 +21,6 @@ else
   if [[ "$VARIANT" == OPENCLASH ]]; then
     cp "$RUNNER_TEMP/openclash-meta-arm64.tar.gz" reference/
   fi
-  git clone --depth 1 --branch v3.19-r2 https://github.com/xlucien/gl-mt3600be-fan-control.git package/mt3600be-controls/luci-app-fancontrol
-  git clone --depth 1 --branch v1.1.0-r2 https://github.com/xlucien/gl-mt3600be-toggle-switch.git package/mt3600be-controls/toggle-switch
 fi
 cp "$project/feeds.conf" feeds.conf
 ./scripts/feeds update -a
@@ -31,6 +29,12 @@ for path in package/feeds/*/{dnsdist,luci-app-weechat,snort3,knot-resolver,opena
   if [[ -L "$path" ]]; then rm -- "$path"; fi
 done
 if [[ "$VARIANT" != MINI ]]; then
+  fan_apk=reference/luci-app-fancontrol-mt3600be-3.19-r2.apk
+  curl --fail --silent --show-error --location --retry 3 \
+    https://github.com/xlucien/gl-mt3600be-fan-control/releases/download/v3.19-r2/luci-app-fancontrol-mt3600be-3.19-r2.apk \
+    --output "$fan_apk"
+  printf '%s  %s\n' 2841ed379f977fa38a13f8d6fa3c336621c77411972275dd0094dc400e19d13d "$fan_apk" | sha256sum -c
+  git clone --depth 1 --branch v1.1.0-r2 https://github.com/xlucien/gl-mt3600be-toggle-switch.git package/mt3600be-controls/toggle-switch
   for name in luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-app-passwall luci-app-openclash luci-app-daed daed ruby yaml unzip sing-box chinadns-ng dns2socks ipt2socks tcping microsocks lyaml libyaml; do
     for path in package/feeds/*/"$name"; do
       if [[ -L "$path" ]]; then rm -- "$path"; fi
@@ -61,7 +65,7 @@ grep -Fx CONFIG_PACKAGE_kmod-mt_wifi7=y .config
 grep -Fx CONFIG_PACKAGE_kmod-mt7993=y .config
 if [[ "$VARIANT" != MINI ]]; then
   for package in luci-app-store luci-app-fancontrol toggle-switch; do
-    grep -Fx "CONFIG_PACKAGE_$package=y" .config
+    grep -Fx "CONFIG_PACKAGE_$package=y" .config || { echo "Required package not selected: $package" >&2; exit 1; }
   done
 fi
 make -j"$(nproc)" || make -j1 V=s
