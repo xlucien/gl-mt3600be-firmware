@@ -21,7 +21,7 @@ else
   if [[ "$VARIANT" == OPENCLASH ]]; then
     cp "$RUNNER_TEMP/openclash-meta-arm64.tar.gz" reference/
   fi
-  git clone --depth 1 --branch v3.19-r2 https://github.com/xlucien/gl-mt3600be-fan-control.git package/mt3600be-controls/fancontrol
+  git clone --depth 1 --branch v3.19-r2 https://github.com/xlucien/gl-mt3600be-fan-control.git package/mt3600be-controls/luci-app-fancontrol
   git clone --depth 1 --branch v1.1.0-r2 https://github.com/xlucien/gl-mt3600be-toggle-switch.git package/mt3600be-controls/toggle-switch
 fi
 cp "$project/feeds.conf" feeds.conf
@@ -59,5 +59,10 @@ grep -Fx CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_glinet_gl-mt3600be=y .conf
 grep -Fx CONFIG_KERNEL_DEBUG_INFO_BTF=y .config
 grep -Fx CONFIG_PACKAGE_kmod-mt_wifi7=y .config
 grep -Fx CONFIG_PACKAGE_kmod-mt7993=y .config
+if [[ "$VARIANT" != MINI ]]; then
+  for package in luci-app-store luci-app-fancontrol toggle-switch; do
+    grep -Fx "CONFIG_PACKAGE_$package=y" .config
+  done
+fi
 make -j"$(nproc)" || make -j1 V=s
 python3 "$project/scripts/package-mini.py" "$project/output"
