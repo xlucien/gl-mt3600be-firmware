@@ -1,0 +1,86 @@
+name: GL.iNet GL-MT3600BE MINI
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 1 * *'
+permissions:
+  contents: read
+concurrency:
+  group: gl-mt3600be-firmware
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      source: ${{ steps.upstream.outputs.source }}
+      tag: ${{ steps.upstream.outputs.tag }}
+      needed: ${{ steps.upstream.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          source=$(git ls-remote https://github.com/chasey-dev/immortalwrt-mt798x-rebase.git refs/heads/25.12-dev-wifi7 | cut -f1)
+          [[ "$source" =~ ^[0-9a-f]{40}$ ]]
+          tag="gl-mt3600be-$source"
+          releases=$(gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')
+          needed=true
+          if grep -Fxq "$tag" <<<"$releases"; then needed=false; fi
+          printf 'source=%s\ntag=%s\nneeded=%s\n' "$source" "$tag" "$needed" >> "$GITHUB_OUTPUT"
+      - name: Prepare build dependencies
+        if: steps.upstream.outputs.needed == 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev libelf-dev python3 python3-setuptools python3-pyelftools rsync swig unzip zlib1g-dev file wget curl dwarves bc cpio device-tree-compiler squashfs-tools zstd util-linux time
+      - name: Build and verify MINI
+        if: steps.upstream.outputs.needed == 'true'
+        env:
+          SOURCE: ${{ steps.upstream.outputs.source }}
+        run: bash scripts/build-mini.sh
+      - uses: actions/upload-artifact@v4
+        if: steps.upstream.outputs.needed == 'true'
+        with:
+          name: firmware-mini
+          path: output/
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: needs.build.outputs.needed == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-mini
+          path: release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          SOURCE: ${{ needs.build.outputs.source }}
+        run: |
+          set -euo pipefail
+          cd release
+          shopt -s nullglob
+          zips=(ImmortalWrt-25.12-GL-MT3600BE-MINI-*.zip)
+          [[ ${#zips[@]} == 1 ]]
+          stamp=${zips[0]%.zip}
+          stamp=${stamp##*-}
+          kernel=$(cat kernel.txt)
+          [[ "$stamp" =~ ^[0-9]{8}$ && "$kernel" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha256sum -- "${zips[@]}" > SHA256SUMS
+          printf '适用于 **GL.iNet GL-MT3600BE** 的 ImmortalWrt 25.12 MINI 固件，沿用源码默认软件包和闭源 Wi-Fi 7 驱动。\n\n**Linux %s 内核已开启 BTF，支持 eBPF。**\n\nZIP 内含 sysupgrade.bin 和软件包清单。\n\n源码 `chasey-dev/immortalwrt-mt798x-rebase@%s`\n' "$kernel" "$SOURCE" > notes.md
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null | grep -Fxq true; then
+            gh release upload "$TAG" --clobber -- "${zips[@]}" SHA256SUMS
+          else
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "GL.iNet GL-MT3600BE MINI — $stamp · Linux $kernel" --notes-file notes.md -- "${zips[@]}" SHA256SUMS
+          fi
+          gh release edit "$TAG" --draft=false --latest
