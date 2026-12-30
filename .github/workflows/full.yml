@@ -1,0 +1,40 @@
+name: GL-MT3600BE full firmware
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gl-mt3600be-full
+  cancel-in-progress: false
+jobs:
+  upstream:
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - id: source
+        run: |
+          set -euo pipefail
+          sha=$(git ls-remote https://github.com/chasey-dev/immortalwrt-mt798x-rebase.git refs/heads/25.12-dev-wifi7 | cut -f1)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+  noproxy:
+    needs: upstream
+    uses: ./.github/workflows/full-variant.yml
+    with:
+      variant: NOPROXY
+      sha: ${{ needs.upstream.outputs.sha }}
+    secrets:
+      build_inputs_key: ${{ secrets.BUILD_INPUTS_KEY }}
+  proxies:
+    needs: [upstream, noproxy]
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [HONK, PW, OPENCLASH, DAED]
+    uses: ./.github/workflows/full-variant.yml
+    with:
+      variant: ${{ matrix.variant }}
+      sha: ${{ needs.upstream.outputs.sha }}
+    secrets:
+      build_inputs_key: ${{ secrets.BUILD_INPUTS_KEY }}
