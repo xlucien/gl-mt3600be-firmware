@@ -77,7 +77,7 @@ jobs:
           kernel=$(cat kernel.txt)
           [[ "$stamp" =~ ^[0-9]{8}$ && "$kernel" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           sha256sum -- "${zips[@]}" > SHA256SUMS
-          printf '适用于 **GL.iNet GL-MT3600BE** 的 ImmortalWrt 25.12 MINI 固件，沿用源码默认软件包和闭源 Wi-Fi 7 驱动。\n\n**Linux %s 内核已开启 BTF，支持 eBPF。**\n\nZIP 内含 sysupgrade.bin 和软件包清单。\n\n源码 `chasey-dev/immortalwrt-mt798x-rebase@%s`\n' "$kernel" "$SOURCE" > notes.md
+          printf '适用于 **GL.iNet GL-MT3600BE** 的 ImmortalWrt 25.12 MINI 固件，沿用源码默认软件包和闭源 Wi-Fi 7 驱动与加速固件。\n\n**Linux %s 内核已开启 BTF，支持 eBPF。**\n\nZIP 内含 sysupgrade.bin 和软件包清单。\n\n源码 `chasey-dev/immortalwrt-mt798x-rebase@%s`\n' "$kernel" "$SOURCE" > notes.md
           if gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null | grep -Fxq true; then
             gh release upload "$TAG" --clobber -- "${zips[@]}" SHA256SUMS
           else
