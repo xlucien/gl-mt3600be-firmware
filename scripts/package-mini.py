@@ -39,6 +39,7 @@ with tarfile.open(image) as archive, tempfile.NamedTemporaryFile() as filesystem
 
 entries = dict(re.findall(r"^P:(.+)\nV:(.+)$", db, re.M))
 required = {"kernel", "kmod-mt_wifi7", "kmod-mt7993", "luci-app-mtwifi-cfg"}
+required.update(("kmod-nft-queue", "kmod-sched-bpf", "kmod-veth"))
 if missing := required - entries.keys():
     raise SystemExit(f"Missing image packages: {sorted(missing)}")
 kernel = re.match(r"\d+\.\d+\.\d+", entries["kernel"]).group()

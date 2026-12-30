@@ -27,6 +27,10 @@ CONFIG_KERNEL_DEBUG_INFO_BTF_MODULES=y
 CONFIG_KERNEL_MODULE_ALLOW_BTF_MISMATCH=y
 # CONFIG_KERNEL_DEBUG_INFO_REDUCED is not set
 EOF
+for module in kmod-nft-queue kmod-sched-bpf kmod-veth; do
+  sed -i -e "/^CONFIG_PACKAGE_${module}=/d" -e "/^# CONFIG_PACKAGE_${module} is not set$/d" .config
+  printf 'CONFIG_PACKAGE_%s=y\n' "$module" >> .config
+done
 make defconfig
 grep -Fx CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_glinet_gl-mt3600be=y .config
 grep -Fx CONFIG_KERNEL_DEBUG_INFO_BTF=y .config
