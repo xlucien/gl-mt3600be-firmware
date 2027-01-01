@@ -1,40 +1,52 @@
-name: GL-MT3600BE full firmware
-on:
-  workflow_dispatch:
+name: Publish checked MT3600BE firmware
+on: workflow_dispatch
 permissions:
-  contents: read
-concurrency:
-  group: gl-mt3600be-full
-  cancel-in-progress: false
+  actions: read
+  contents: write
 jobs:
-  upstream:
+  publish:
     runs-on: ubuntu-24.04
-    outputs:
-      sha: ${{ steps.source.outputs.sha }}
     steps:
-      - id: source
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          sha=$(git ls-remote https://github.com/chasey-dev/immortalwrt-mt798x-rebase.git refs/heads/25.12-dev-wifi7 | cut -f1)
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
-  noproxy:
-    needs: upstream
-    uses: ./.github/workflows/full-variant.yml
-    with:
-      variant: NOPROXY
-      sha: ${{ needs.upstream.outputs.sha }}
-    secrets:
-      build_inputs_key: ${{ secrets.BUILD_INPUTS_KEY }}
-  proxies:
-    needs: [upstream, noproxy]
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [HONK, PW, OPENCLASH, DAED]
-    uses: ./.github/workflows/full-variant.yml
-    with:
-      variant: ${{ matrix.variant }}
-      sha: ${{ needs.upstream.outputs.sha }}
-    secrets:
-      build_inputs_key: ${{ secrets.BUILD_INPUTS_KEY }}
+          for id in 53061030120 53061030228; do
+            test "$(gh run view "$id" --json conclusion --jq .conclusion)" = success
+            gh run download "$id" -D "run-$id"
+          done
+          for file in $(find run-* -name kernel.txt); do
+            test "$(cat "$file")" = 6.12.122
+          done
+          mkdir release
+          for variant in MINI NOPROXY HONK PW OPENCLASH DAED; do
+            name="ImmortalWrt-25.12-GL-MT3600BE-$variant-20270101.zip"
+            mapfile -t matches < <(find run-* -name "$name")
+            test "${#matches[@]}" = 1
+            unzip -tq "${matches[0]}"
+            cp "${matches[0]}" release/
+          done
+          cd release
+          sha256sum -- *.zip > SHA256SUMS
+          cat > notes.md <<'NOTES'
+          适用于 **GL.iNet GL-MT3600BE**。基于 chasey-dev ImmortalWrt 25.12 的 [25.12-dev-wifi7 分支](https://github.com/chasey-dev/immortalwrt-mt798x-rebase/tree/5acee1941bc8518b119bc12f7b3212df31b2b770)，采用闭源 Wi-Fi 7 驱动。
+          
+          **Linux 6.12.122**。六版均通过 BTF 和升级镜像检查，支持 eBPF。
+          
+          ### 版本选择
+          
+          - **MINI** — 源码默认配置的无代理精简版，保留 LuCI 和双频无线。
+          - **NOPROXY** — 无代理完整版，内置 iStore、Argon 主题、风扇控制和按键控制。
+          - **HONK** — 在 NOPROXY 基础上加入 Honk。
+          - **PW** — 在 NOPROXY 基础上加入 PassWall。
+          - **猫咪（OpenClash）** — 在 NOPROXY 基础上加入 OpenClash。
+          - **DAED** — 在 NOPROXY 基础上加入 DAED。
+          
+          每个 ZIP 包含升级 BIN 和软件包清单。[MINI 构建](https://github.com/xlucien/gl-mt3600be-firmware/actions/runs/53061030228) · [其余五版构建](https://github.com/xlucien/gl-mt3600be-firmware/actions/runs/53061030120)
+          NOTES
+          tag=gl-mt3600be-full-20270101
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" *.zip SHA256SUMS --clobber
+          test "$(gh release view "$tag" --json assets --jq '[.assets[] | select(.state == "uploaded")] | length')" = 7
+          gh release edit "$tag" --notes-file notes.md --draft=false --latest
